@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cổng Đề Xuất Mua Sắm & Sửa Chữa Nội Bộ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen font-sans">
+
+  <!-- Toast Thông báo Real-time -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm"></div>
+
+  <!-- ==================== MÀN HÌNH ĐĂNG NHẬP ==================== -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white max-w-md w-full rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+      <div class="bg-blue-900 text-white p-6 text-center">
+        <div class="w-14 h-14 bg-blue-800 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-inner">
+          <i class="fas fa-building-columns text-2xl text-amber-300"></i>
+        </div>
+        <h1 class="font-bold text-lg uppercase tracking-wide">Hệ Thống Đề Xuất Nội Bộ</h1>
+        <p class="text-xs text-blue-200 mt-1">Đăng ký mua sắm, sửa chữa & Quản lý chứng từ Văn thư</p>
+      </div>
+
+      <div class="p-6 space-y-6">
+        <!-- Khu vực 1: Dành cho Cán bộ / User -->
+        <div class="space-y-2">
+          <p class="text-xs font-bold text-slate-500 uppercase tracking-wider text-center">Dành cho Cán bộ / Chuyên viên</p>
+          <button onclick="loginWithGoogle()" class="w-full flex items-center justify-center gap-3 bg-white hover:bg-slate-50 text-slate-700 font-bold py-3 px-4 border-2 border-slate-200 rounded-xl shadow-sm transition">
+            <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" class="w-5 h-5" alt="Google">
+            <span>Đăng nhập bằng Tài khoản Google</span>
+          </button>
+          <p class="text-[11px] text-slate-400 text-center">Hệ thống sử dụng Email Google của bạn để gửi thông báo khi được duyệt</p>
+        </div>
+
+        <div class="relative flex py-1 items-center">
+          <div class="flex-grow border-t border-slate-200"></div>
+          <span class="flex-shrink mx-3 text-xs text-slate-400 uppercase">Hoặc</span>
+          <div class="flex-grow border-t border-slate-200"></div>
+        </div>
+
+        <!-- Khu vực 2: Dành riêng cho Bộ phận Văn thư -->
+        <form id="adminLoginForm" class="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <p class="text-xs font-bold text-blue-900 uppercase tracking-wider flex items-center gap-1.5">
+            <i class="fas fa-user-shield"></i> Tài khoản Bộ phận Văn thư
+          </p>
+          <div>
+            <input type="email" id="adminEmail" required placeholder="Tài khoản Văn thư (VD: vanthu@quangha.gov.vn)" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-blue-600">
+          </div>
+          <div>
+            <input type="password" id="adminPass" required placeholder="Mật khẩu được cấp..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-blue-600">
+          </div>
+          <button type="submit" class="w-full bg-blue-900 hover:bg-blue-950 text-white font-bold py-2.5 rounded-lg text-sm shadow transition">
+            Đăng nhập Quản trị Văn thư
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GIAO DIỆN CHÍNH SAU KHI ĐĂNG NHẬP ==================== -->
+  <div id="app-screen" class="hidden">
+    <!-- Navbar -->
+    <header class="bg-blue-900 text-white shadow-md sticky top-0 z-40">
+      <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
+        <div class="flex items-center gap-3">
+          <i class="fas fa-file-invoice text-xl text-amber-300"></i>
+          <div>
+            <h1 class="font-bold text-sm md:text-base uppercase">Cổng Đề Xuất Mua Sắm & Sửa Chữa</h1>
+            <p id="user-role-label" class="text-xs text-blue-200">Đang tải thông tin...</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- Nút chuyển tab chỉ hiện cho User thường (Văn thư vào thẳng giao diện duyệt) -->
+          <div id="user-nav-tabs" class="flex gap-1.5">
+            <button onclick="switchTab('form')" id="btn-form" class="px-3 py-1.5 rounded-lg bg-white text-blue-900 font-bold text-xs md:text-sm">
+              <i class="fas fa-plus mr-1"></i> Tạo phiếu
+            </button>
+            <button onclick="switchTab('list')" id="btn-list" class="px-3 py-1.5 rounded-lg bg-blue-800 hover:bg-blue-700 text-white font-semibold text-xs md:text-sm relative">
+              <i class="fas fa-history mr-1"></i> Phiếu của tôi
+            </button>
+          </div>
+
+          <button onclick="logout()" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold ml-1" title="Đăng xuất">
+            <i class="fas fa-sign-out-alt"></i> Thoát
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto p-4 mt-2">
+
+      <!-- TAB 1: FORM ĐĂNG KÝ (DÀNH CHO USER) -->
+      <section id="tab-form" class="max-w-2xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <div class="flex justify-between items-center border-b pb-3 mb-4">
+          <h2 class="font-bold text-lg text-slate-800">Phiếu đăng ký mua sắm / sửa chữa</h2>
+          <span class="text-xs bg-emerald-100 text-emerald-800 font-semibold px-2.5 py-1 rounded-full">
+            <i class="fas fa-envelope-circle-check mr-1"></i> Tự động báo kết quả qua Gmail
+          </span>
+        </div>
+
+        <form id="reqForm" class="space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-semibold mb-1">Người đăng ký <span class="text-red-500">*</span></label>
+              <input type="text" id="nguoiDeXuat" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-blue-600">
+            </div>
+            <div>
+              <label class="block text-sm font-semibold mb-1">Email nhận thông báo duyệt</label>
+              <input type="email" id="emailGoogle" readonly class="w-full border border-slate-200 bg-slate-100 text-slate-600 rounded-xl px-3 py-2 text-sm cursor-not-allowed">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-semibold mb-1">Bộ phận / Phòng ban <span class="text-red-500">*</span></label>
+              <input type="text" id="boPhan" required placeholder="VD: Văn phòng, Tư pháp, Địa chính..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-blue-600">
+            </div>
+            <div>
+              <label class="block text-sm font-semibold mb-1">Ngày cần đáp ứng <span class="text-red-500">*</span></label>
+              <input type="date" id="ngayCan" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-blue-600">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold mb-1">Hạng mục đề xuất <span class="text-red-500">*</span></label>
+            <select id="phanLoai" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-blue-600">
+              <option value="Sửa chữa máy in / Thiết bị IT">🖨️ Sửa chữa máy in / Thiết bị CNTT</option>
+              <option value="Mua văn phòng phẩm">📎 Mua văn phòng phẩm</option>
+              <option value="Phục vụ hội nghị / Sự kiện">🎤 Phục vụ hội nghị / Sự kiện</option>
+              <option value="Thay thế / Sửa chữa cơ sở vật chất">🔧 Thay thế / Sửa chữa cơ sở vật chất</option>
+              <option value="Đề xuất khác">📦 Đề xuất khác</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold mb-1">Nội dung chi tiết <span class="text-red-500">*</span></label>
+            <textarea id="noiDung" rows="3" required placeholder="Ghi rõ tên vật tư, số lượng, tình trạng hư hỏng..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-blue-600"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold mb-1">Ghi chú</label>
+            <input type="text" id="ghiChu" placeholder="Ghi chú thêm (nếu có)..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-blue-600">
+          </div>
+
+          <button type="submit" id="btnSubmit" class="w-full bg-blue-800 hover:bg-blue-900 text-white font-bold py-3 rounded-xl shadow transition">
+            <i class="fas fa-paper-plane mr-1.5"></i> GỬI ĐĂNG KÝ CHO VĂN THƯ
+          </button>
+        </form>
+      </section>
+
+      <!-- TAB 2: DANH SÁCH & PHÊ DUYỆT -->
+      <section id="tab-list" class="hidden space-y-4">
+        <div class="bg-white p-4 rounded-xl border border-slate-200 flex flex-wrap justify-between items-center gap-3">
+          <div class="flex flex-wrap gap-2">
+            <input type="text" id="searchBox" onkeyup="renderTickets()" placeholder="Tìm mã phiếu, tên, nội dung..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm">
+            <select id="filterStatus" onchange="renderTickets()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white">
+              <option value="ALL">Tất cả trạng thái</option>
+              <option value="Chờ duyệt">⏳ Chờ duyệt</option>
+              <option value="Đã duyệt">✅ Đã duyệt</option>
+              <option value="Từ chối">❌ Từ chối</option>
+            </select>
+          </div>
+          <button id="btnExportExcel" onclick="exportExcel()" class="hidden bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold px-3.5 py-1.5 rounded-lg">
+            <i class="fas fa-file-excel mr-1"></i> Xuất Excel chứng từ
+          </button>
+        </div>
+
+        <div id="ticketList" class="space-y-3"></div>
+      </section>
+
+    </main>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getDatabase, ref, set, update, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    // ==================== CẤU HÌNH HỆ THỐNG ====================
+   const firebaseConfig = {
+  apiKey: "AIzaSyBweH5smxv4DJmnQaj_IqeJEoX6LrH81Yo",
+  authDomain: "duqhtestdb.firebaseapp.com",
+  databaseURL: "https://duqhtestdb-default-rtdb.firebaseio.com",
+  projectId: "duqhtestdb",
+  storageBucket: "duqhtestdb.firebasestorage.app",
+  messagingSenderId: "95763727672",
+  appId: "1:95763727672:web:0a3cc4eb815c9bbe2aedcd",
+  measurementId: "G-435RWC76FP"
+};
+    const SHEET_WEBHOOK_URL = "DAN_URL_WEB_APP_APPS_SCRIPT_CUA_BAN";
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+    const ticketsRef = ref(db, 'de_xuat_mua_sam');
+
+    let currentUser = null;
+    let isAdmin = false; // Phân biệt Văn thư (đăng nhập Email/Pass) và User (đăng nhập Google)
+    let ticketsData = [];
+    let isFirstLoad = true;
+    let previousMap = {};
+
+    // Xin quyền thông báo đẩy
+    if ("Notification" in window && Notification.permission === "default") {
+      Notification.requestPermission();
+    }
+
+    // Đăng nhập Google cho User
+    window.loginWithGoogle = async () => {
+      try {
+        const provider = new GoogleAuthProvider();
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        alert("Lỗi đăng nhập Google: " + err.message);
+      }
+    };
+
+    // Đăng nhập tài khoản riêng cho Văn thư
+    document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('adminEmail').value.trim();
+      const pass = document.getElementById('adminPass').value;
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+      } catch (err) {
+        alert("Sai tài khoản hoặc mật khẩu Văn thư!");
+      }
+    });
+
+    window.logout = () => signOut(auth);
+
+    // Lắng nghe trạng thái đăng nhập
+    onAuthStateChanged(auth, (user) => {
+      if (!user) {
+        currentUser = null;
+        document.getElementById('login-screen').classList.remove('hidden');
+        document.getElementById('app-screen').classList.add('hidden');
+        return;
+      }
+
+      currentUser = user;
+      // Kiểm tra phương thức đăng nhập: password = Tài khoản Văn thư quản trị viên cấp; google.com = User thường
+      isAdmin = user.providerData.some(p => p.providerId === 'password');
+
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-screen').classList.remove('hidden');
+
+      if (isAdmin) {
+        document.getElementById('user-role-label').innerHTML = `<span class="bg-amber-400 text-blue-950 font-bold px-2 py-0.5 rounded text-[11px] mr-1">VĂN THƯ</span> ${user.email}`;
+        document.getElementById('user-nav-tabs').classList.add('hidden');
+        document.getElementById('btnExportExcel').classList.remove('hidden');
+        window.switchTab('list');
+      } else {
+        document.getElementById('user-role-label').innerText = `Cán bộ: ${user.displayName || user.email}`;
+        document.getElementById('user-nav-tabs').classList.remove('hidden');
+        document.getElementById('btnExportExcel').classList.add('hidden');
+        document.getElementById('nguoiDeXuat').value = user.displayName || '';
+        document.getElementById('emailGoogle').value = user.email || '';
+        window.switchTab('form');
+      }
+
+      startRealtimeListener();
+    });
+
+    function notifyUser(title, body, type = 'info') {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        osc.frequency.value = type === 'success' ? 880 : 660;
+        osc.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.15);
+      } catch(e) {}
+
+      const toast = document.createElement('div');
+      toast.className = `${type === 'success' ? 'bg-emerald-700' : 'bg-blue-800'} text-white px-4 py-3 rounded-xl shadow-lg text-sm`;
+      toast.innerHTML = `<div class="font-bold">${title}</div><div class="text-xs opacity-90 mt-0.5">${body}</div>`;
+      document.getElementById('toast-container').appendChild(toast);
+      setTimeout(() => toast.remove(), 6000);
+
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification(title, { body });
+      }
+    }
+
+    function startRealtimeListener() {
+      isFirstLoad = true;
+      onValue(ticketsRef, (snapshot) => {
+        if (!currentUser) return;
+        const val = snapshot.val() || {};
+        const allList = Object.values(val).sort((a, b) => b.timestamp - a.timestamp);
+
+        if (!isFirstLoad) {
+          allList.forEach(item => {
+            const old = previousMap[item.maPhieu];
+            // 1. Thông báo cho VĂN THƯ khi có phiếu đăng ký mới
+            if (isAdmin && !old) {
+              notifyUser(`🔔 Phiếu đăng ký mới (${item.maPhieu})`, `${item.nguoiDeXuat} (${item.boPhan}): ${item.phanLoai}`, 'info');
+            }
+            // 2. Thông báo cho USER khi phiếu của chính họ được Văn thư phê duyệt
+            if (!isAdmin && item.uid === currentUser.uid && old && old.trangThai === 'Chờ duyệt' && item.trangThai !== 'Chờ duyệt') {
+              notifyUser(`✅ Phiếu ${item.maPhieu} đã ${item.trangThai}`, item.thongTinDuyet, 'success');
+            }
+          });
+        }
+
+        previousMap = {};
+        allList.forEach(i => previousMap[i.maPhieu] = i);
+        isFirstLoad = false;
+
+        // Văn thư xem tất cả; User chỉ xem phiếu của chính mình
+        ticketsData = isAdmin ? allList : allList.filter(i => i.uid === currentUser.uid);
+        window.renderTickets();
+      });
+    }
+
+    // User gửi phiếu đăng ký
+    document.getElementById('reqForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btnSubmit');
+      btn.disabled = true;
+      btn.innerText = 'Đang gửi...';
+
+      const now = new Date();
+      const maPhieu = `DX-${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}-${String(Math.floor(100 + Math.random()*900))}`;
+      const thoiGian = now.toLocaleString('vi-VN');
+
+      const payload = {
+        action: 'CREATE',
+        maPhieu,
+        thoiGian,
+        timestamp: Date.now(),
+        uid: currentUser.uid,
+        nguoiDeXuat: document.getElementById('nguoiDeXuat').value.trim(),
+        email: currentUser.email,
+        boPhan: document.getElementById('boPhan').value.trim(),
+        ngayCan: document.getElementById('ngayCan').value,
+        phanLoai: document.getElementById('phanLoai').value,
+        noiDung: document.getElementById('noiDung').value.trim(),
+        ghiChu: document.getElementById('ghiChu').value.trim(),
+        trangThai: 'Chờ duyệt',
+        thongTinDuyet: ''
+      };
+
+      await set(ref(db, `de_xuat_mua_sam/${maPhieu}`), payload);
+
+      if (SHEET_WEBHOOK_URL && !SHEET_WEBHOOK_URL.includes('DAN_URL')) {
+        fetch(SHEET_WEBHOOK_URL, { method: 'POST', mode: 'no-cors', body: JSON.stringify(payload) });
+      }
+
+      document.getElementById('reqForm').reset();
+      document.getElementById('nguoiDeXuat').value = currentUser.displayName || '';
+      document.getElementById('emailGoogle').value = currentUser.email || '';
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-paper-plane mr-1.5"></i> GỬI ĐĂNG KÝ CHO VĂN THƯ';
+      alert(`Đã gửi đề xuất thành công!\nMã chứng từ: ${maPhieu}\nKết quả duyệt sẽ được gửi về Gmail: ${currentUser.email}`);
+      window.switchTab('list');
+    });
+
+    window.renderTickets = function() {
+      const kw = document.getElementById('searchBox').value.toLowerCase();
+      const st = document.getElementById('filterStatus').value;
+      const container = document.getElementById('ticketList');
+
+      const filtered = ticketsData.filter(item => {
+        const matchSt = st === 'ALL' || item.trangThai === st;
+        const matchKw = item.maPhieu.toLowerCase().includes(kw) ||
+                        item.nguoiDeXuat.toLowerCase().includes(kw) ||
+                        item.noiDung.toLowerCase().includes(kw);
+        return matchSt && matchKw;
+      });
+
+      if (!filtered.length) {
+        container.innerHTML = '<div class="bg-white p-8 rounded-xl text-center text-slate-400">Chưa có phiếu đề xuất nào.</div>';
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => {
+        const badge = item.trangThai === 'Đã duyệt'
+          ? '<span class="bg-emerald-100 text-emerald-800 text-xs font-bold px-2.5 py-0.5 rounded-full">Đã duyệt</span>'
+          : item.trangThai === 'Từ chối'
+          ? '<span class="bg-rose-100 text-rose-800 text-xs font-bold px-2.5 py-0.5 rounded-full">Từ chối</span>'
+          : '<span class="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-0.5 rounded-full">Chờ duyệt</span>';
+
+        return `
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between gap-3">
+            <div class="space-y-1.5 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-mono text-xs font-bold bg-slate-100 px-2 py-0.5 rounded">${item.maPhieu}</span>
+                ${badge}
+                <span class="text-xs text-slate-400">${item.thoiGian}</span>
+              </div>
+              <h3 class="font-bold text-slate-800 text-sm">${item.phanLoai}</h3>
+              <p class="text-sm text-slate-700 bg-slate-50 p-2.5 rounded-lg whitespace-pre-line">${item.noiDung}</p>
+              <div class="text-xs text-slate-600 flex flex-wrap gap-x-4 gap-y-1">
+                <span><i class="fas fa-user text-blue-700 mr-1"></i><b>${item.nguoiDeXuat}</b> (${item.boPhan})</span>
+                <span><i class="fas fa-envelope text-blue-700 mr-1"></i>${item.email}</span>
+                <span><i class="fas fa-calendar text-blue-700 mr-1"></i>Cần ngày: <b>${item.ngayCan}</b></span>
+                ${item.ghiChu ? `<span><i class="fas fa-note-sticky text-amber-600 mr-1"></i>${item.ghiChu}</span>` : ''}
+              </div>
+              ${item.thongTinDuyet ? `<div class="text-xs text-blue-800 font-medium pt-1"><i class="fas fa-check-double mr-1"></i>${item.thongTinDuyet}</div>` : ''}
+            </div>
+
+            ${(isAdmin && item.trangThai === 'Chờ duyệt') ? `
+              <div class="flex md:flex-col justify-end gap-2 shrink-0">
+                <button onclick="approveTicket('${item.maPhieu}', 'Đã duyệt')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg">
+                  <i class="fas fa-check mr-1"></i> Duyệt
+                </button>
+                <button onclick="approveTicket('${item.maPhieu}', 'Từ chối')" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg">
+                  <i class="fas fa-times mr-1"></i> Từ chối
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    };
+
+    // Văn thư phê duyệt (Không cần hỏi lại mật khẩu vì đã đăng nhập bằng tài khoản Văn thư riêng)
+    window.approveTicket = async function(maPhieu, trangThai) {
+      const note = prompt(`Nhập ghi chú cho quyết định "${trangThai}" (có thể bỏ trống):`, "");
+      if (note === null) return;
+
+      const item = ticketsData.find(t => t.maPhieu === maPhieu);
+      const thongTinDuyet = `Văn thư (${currentUser.email}) ${trangThai.toLowerCase()} lúc ${new Date().toLocaleString('vi-VN')}${note ? ' - Ghi chú: ' + note : ''}`;
+
+      await update(ref(db, `de_xuat_mua_sam/${maPhieu}`), { trangThai, thongTinDuyet });
+
+      if (SHEET_WEBHOOK_URL && !SHEET_WEBHOOK_URL.includes('DAN_URL')) {
+        fetch(SHEET_WEBHOOK_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          body: JSON.stringify({ ...item, action: 'APPROVE', trangThai, thongTinDuyet })
+        });
+      }
+    };
+
+    window.exportExcel = function() {
+      const rows = ticketsData.map(i => ({
+        'Mã phiếu': i.maPhieu,
+        'Thời gian gửi': i.thoiGian,
+        'Người đăng ký': i.nguoiDeXuat,
+        'Email Google': i.email,
+        'Bộ phận': i.boPhan,
+        'Hạng mục': i.phanLoai,
+        'Nội dung': i.noiDung,
+        'Ngày cần': i.ngayCan,
+        'Ghi chú': i.ghiChu,
+        'Trạng thái': i.trangThai,
+        'Xác nhận Văn thư': i.thongTinDuyet
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "ChungTu");
+      XLSX.writeFile(wb, `So_Theo_Doi_De_Xuat_${new Date().toISOString().slice(0,10)}.xlsx`);
+    };
+
+    window.switchTab = function(tab) {
+      document.getElementById('tab-form').classList.toggle('hidden', tab !== 'form');
+      document.getElementById('tab-list').classList.toggle('hidden', tab !== 'list');
+      document.getElementById('btn-form').className = tab === 'form' ? 'px-3 py-1.5 rounded-lg bg-white text-blue-900 font-bold text-xs md:text-sm' : 'px-3 py-1.5 rounded-lg bg-blue-800 hover:bg-blue-700 text-white font-semibold text-xs md:text-sm';
+      document.getElementById('btn-list').className = tab === 'list' ? 'px-3 py-1.5 rounded-lg bg-white text-blue-900 font-bold text-xs md:text-sm relative' : 'px-3 py-1.5 rounded-lg bg-blue-800 hover:bg-blue-700 text-white font-semibold text-xs md:text-sm relative';
+    };
+  </script>
+</body>
+</html>
