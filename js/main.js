@@ -1,6 +1,9 @@
 import { CATEGORIES, STATUS } from "./config.js";
-import * as svc from "./service.js";
-import { renderTickets, renderStats, setTab, askDecision, notify, toast } from "./ui.js";
+import * as svc from "./service.js?v=2";
+import {
+  renderTickets, renderStats, renderMonthOptions, getTicketMonthKey,
+  formatMonthLabel, setTab, askDecision, notify, toast
+} from "./ui.js?v=3";
 import { debounce, safeCell, todayISO } from "./utils.js";
 
 const $ = (id) => document.getElementById(id);
@@ -9,8 +12,9 @@ const state = {
   user: null,
   isAdmin: false,
   tickets: [],
+  filteredTickets: [],
   unsubscribe: null,
-  seen: new Map(),   // maPhieu -> trangThai, để phát hiện phiếu mới / đổi trạng thái
+  seen: new Map(),
   firstLoad: true
 };
 
@@ -75,7 +79,6 @@ svc.watchAuth(async (user) => {
   state.user = user;
   state.isAdmin = await svc.checkAdmin(user.uid);
 
-  // Tài khoản email/mật khẩu nhưng không nằm trong /admins → không có quyền
   const usesPassword = user.providerData.some((p) => p.providerId === "password");
   if (usesPassword && !state.isAdmin) {
     await svc.logout();
@@ -100,6 +103,8 @@ function applyRole() {
   $("user-nav-tabs").hidden = isAdmin;
   $("btnExportExcel").hidden = !isAdmin;
   $("stats").hidden = !isAdmin;
+  $("detailStats").hidden = !isAdmin;
+  $("filterMonth").hidden = !isAdmin;
   $("nguoiDeXuat").value = user.displayName || "";
   $("emailGoogle").value = user.email || "";
   setTab(isAdmin ? "list" : "form");
@@ -121,20 +126,33 @@ function onTickets(list) {
   state.seen = new Map(list.map((t) => [t.maPhieu, t.trangThai]));
   state.firstLoad = false;
   state.tickets = list;
+
+  if (state.isAdmin) renderMonthOptions(state.tickets);
   refreshList();
 }
 
 function refreshList() {
-  if (state.isAdmin) renderStats(state.tickets);
-  renderTickets(state.tickets, {
+  const month = state.isAdmin ? $("filterMonth").value : "ALL";
+  const monthTickets = month === "ALL"
+    ? state.tickets
+    : state.tickets.filter((t) => getTicketMonthKey(t) === month);
+
+  if (state.isAdmin) {
+    const label = month === "ALL" ? "Tất cả" : formatMonthLabel(month);
+    renderStats(monthTickets, label);
+  }
+
+  state.filteredTickets = renderTickets(state.tickets, {
     isAdmin: state.isAdmin,
     keyword: $("searchBox").value,
-    status: $("filterStatus").value
+    status: $("filterStatus").value,
+    month
   });
 }
 
 $("searchBox").addEventListener("input", debounce(refreshList, 150));
 $("filterStatus").addEventListener("change", refreshList);
+$("filterMonth").addEventListener("change", refreshList);
 
 /* ---------- Tabs ---------- */
 document.querySelectorAll("[data-tab]").forEach((b) =>
@@ -212,7 +230,9 @@ $("ticketList").addEventListener("click", async (e) => {
 /* ---------- Xuất Excel ---------- */
 $("btnExportExcel").addEventListener("click", () => {
   if (!state.isAdmin) return;
-  const rows = state.tickets.map((i) => ({
+  const month = $("filterMonth").value;
+  const exportList = state.filteredTickets.length ? state.filteredTickets : state.tickets;
+  const rows = exportList.map((i) => ({
     "Mã phiếu": i.maPhieu,
     "Thời gian gửi": i.thoiGian,
     "Người đăng ký": safeCell(i.nguoiDeXuat),
@@ -229,5 +249,6 @@ $("btnExportExcel").addEventListener("click", () => {
   ws["!cols"] = [14, 20, 22, 28, 18, 30, 50, 12, 24, 12, 50].map((wch) => ({ wch }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "ChungTu");
-  XLSX.writeFile(wb, `So_Theo_Doi_De_Xuat_${todayISO()}.xlsx`);
+  const suffix = month === "ALL" ? todayISO() : `Thang_${month}`;
+  XLSX.writeFile(wb, `So_Theo_Doi_De_Xuat_${suffix}.xlsx`);
 });

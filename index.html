@@ -119,12 +119,17 @@
       </section>
 
       <!-- DANH SÁCH -->
+      <!-- DANH SÁCH -->
       <section id="tab-list" hidden>
         <div id="stats" class="stats" hidden></div>
+        <div id="detailStats" class="detail-stats" hidden></div>
 
         <div class="toolbar">
           <div class="toolbar__filters">
             <input type="search" class="input" id="searchBox" placeholder="Tìm mã phiếu, tên, nội dung" aria-label="Tìm kiếm">
+            <select class="input" id="filterMonth" aria-label="Lọc theo tháng" hidden>
+              <option value="ALL">Tất cả các tháng</option>
+            </select>
             <select class="input" id="filterStatus" aria-label="Lọc trạng thái">
               <option value="ALL">Tất cả trạng thái</option>
               <option value="Chờ duyệt">Chờ duyệt</option>
