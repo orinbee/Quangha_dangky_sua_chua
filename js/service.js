@@ -61,36 +61,6 @@ export async function createTicket(user, form) {
     thongTinDuyet: ""
   };
   await set(ref(db, `${DB_PATH}/${maPhieu}`), ticket);
-  const synced = await syncSheet("CREATE", maPhieu);
-  return { maPhieu, synced };
-}
-
-export async function decideTicket(maPhieu, trangThai, thongTinDuyet) {
-  await update(ref(db, `${DB_PATH}/${maPhieu}`), { trangThai, thongTinDuyet });
-  return syncSheet("APPROVE", maPhieu);
-}
-
-/** Chỉ gửi {action, maPhieu, idToken}. Apps Script tự xác thực token và đọc lại phiếu từ DB,
- *  nên client không thể giả mạo nội dung/ trạng thái ghi vào Sheet hay gửi mail. */
-export async function createTicket(user, form) {
-  const now = new Date();
-  const maPhieu = genTicketCode(now);
-  const ticket = {
-    maPhieu,
-    thoiGian: now.toLocaleString("vi-VN"),
-    timestamp: Date.now(),
-    uid: user.uid,
-    email: user.email,
-    nguoiDeXuat: form.nguoiDeXuat,
-    boPhan: form.boPhan,
-    ngayCan: form.ngayCan,
-    phanLoai: form.phanLoai,
-    noiDung: form.noiDung,
-    ghiChu: form.ghiChu,
-    trangThai: STATUS.PENDING,
-    thongTinDuyet: ""
-  };
-  await set(ref(db, `${DB_PATH}/${maPhieu}`), ticket);
   const synced = await syncSheet("CREATE", ticket);
   return { maPhieu, synced };
 }
@@ -100,6 +70,7 @@ export async function decideTicket(maPhieu, trangThai, thongTinDuyet) {
   return syncSheet("APPROVE", { maPhieu, trangThai, thongTinDuyet });
 }
 
+/** Gửi đầy đủ payload phiếu kèm idToken sang Apps Script để ghi Sheet và gửi thông báo email. */
 async function syncSheet(action, payload) {
   try {
     const idToken = await auth.currentUser.getIdToken();
